@@ -1,34 +1,36 @@
+// Price statistics: simple analysis of a list of stock prices.
+
+
 #include <iostream>
 #include <vector>
 #include <cassert>
 
+// Returns the highest price in the list.
 int maximum(const std::vector<int>& prices) {
-    // TODO 1: assert for empty list
     assert(prices.size() != 0);
-    // TODO 2: variable for "biggest so far"
     int biggest = prices[0];
-    // TODO 3: loop over all prices, update if bigger
     for (unsigned int i=1; i<prices.size(); ++i){
         if (prices[i] > biggest) {
-             biggest = prices[i];
+            biggest = prices[i];
         }
     }
-    // TODO 4: return the result
     return biggest;
 }
 
-int minimum (const std::vector<int>& prices) {
+// Returns the lowest price in the list.
+int minimum(const std::vector<int>& prices) {
     assert(prices.size() != 0);
     int smallest = prices[0];
     for (unsigned int i=1; i<prices.size(); ++i){
         if (prices[i] < smallest) {
-             smallest = prices[i];
+            smallest = prices[i];
         }
     }
     return smallest;
 }
 
-double average (const std::vector<int>& prices){
+// Returns the average price (as a double, so decimals are kept).
+double average(const std::vector<int>& prices){
     assert(prices.size() != 0);
     double sum = prices[0];
     for (unsigned int i=1; i<prices.size(); ++i){
@@ -37,15 +39,29 @@ double average (const std::vector<int>& prices){
     return sum / prices.size();
 }
 
-int profit (const std::vector<int>& prices) {
+// Returns the maximum profit from buying once and selling once later.
+// Goes through the days once, remembering the cheapest price so far
+// and the best profit so far. Returns 0 if no profit is possible.
+int profit(const std::vector<int>& prices) {
     assert(prices.size() != 0);
+    int cheapest = prices[0];
+    int best_profit = 0;
+    int today_profit = 0;
+
     for (unsigned int i=1; i<prices.size(); ++i){
-        if (prices[i+1] < prices[i]) {
+        // step 1: update cheapest
+        if (prices[i] < cheapest) {
+            cheapest = prices[i];
+        }
+        // step 2: profit if I sell today
+        today_profit = prices[i] - cheapest;
+        // step 3: update best profit
+        if (today_profit > best_profit) {
+            best_profit = today_profit;
         }
     }
-    return 0;
+    return best_profit;
 }
-
 
 int main() {
     std::vector<int> prices = {100, 102, 98, 105, 101};
@@ -53,6 +69,7 @@ int main() {
     std::cout << "Maximum: " << maximum(prices) << "\n";
     std::cout << "Minimum: " << minimum(prices) << "\n";
     std::cout << "Average: " << average(prices) << "\n";
+    std::cout << "Max profit: " << profit(prices) << "\n";
 
     return 0;
 }
