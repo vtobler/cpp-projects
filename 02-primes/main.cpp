@@ -38,6 +38,21 @@ bool is_prime (int number){
 }
 
 
+
+
+
+// TASK 2: gcd:
+
+std::vector<int> divisor(int n) {
+    std::vector<int> basket;
+    for(int i = 1; i <= n; ++i){
+        if (n%i==0){
+            basket.push_back(i);
+        }
+    }
+    return basket;
+}
+
 int main() {
     std::cout << "0: " << is_prime(0) << "\n";
     std::cout << "1: " << is_prime(1) << "\n";
@@ -45,6 +60,12 @@ int main() {
     std::cout << "7: " << is_prime(7) << "\n";
     std::cout << "12: " << is_prime(12) << "\n";
     std::cout << "97: " << is_prime(97) << "\n";
+
+    std::vector<int> test = divisor(12);
+    for (int i = 0; i < test.size(); i++) {
+        std::cout << test[i] << " ";
+    }
+    std::cout << "\n";
 
     return 0;
 }
