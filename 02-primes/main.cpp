@@ -53,6 +53,22 @@ std::vector<int> divisor(int n) {
     return basket;
 }
 
+int gcd(int a, int b) {
+    std::vector<int> list_a = divisor(a);
+    std::vector<int> list_b = divisor(b);
+    std::vector<int> common;
+
+    for (int i = 0; i < list_a.size(); i++) {
+        for (int j = 0; j < list_b.size(); j++) {
+            if (list_a[i] == list_b[j]) {
+                common.push_back(list_a[i]);
+            }
+        }
+    }
+
+    return common[common.size() - 1];
+}
+
 int main() {
     std::cout << "0: " << is_prime(0) << "\n";
     std::cout << "1: " << is_prime(1) << "\n";
