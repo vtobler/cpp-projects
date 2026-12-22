@@ -17,38 +17,27 @@
 //     2024-01-08  185.56
 // =====================================================================
 
-// Task 1: includes (L1)
-//   <iostream> for printing, <string> for the date, <vector> for the list
 
 
-// Task 2: struct Bar (L9)
-//   one "box" per trading day with two members:
-//     date  -> std::string
-//     close -> double
-//   don't forget the ; after the closing }
+#include <iostream>
+#include <string>
+#include <vector>
 
-# include <iostream>
-# include <string>
-# include <vector>
-
+struct Bar {
+    std::string date;
+    double close;
+};
 
 int main() {
-    // Task 3: empty list of trading days (L6)
-    //   a std::vector<Bar> called prices
+    std::vector<Bar> prices;
+    prices.push_back ({"2024-01-02", 185.64});
+    prices.push_back ({"2024-01-03", 184.25});
+    prices.push_back ({"2024-01-04", 181.91});
+    prices.push_back ({"2024-01-05", 181.18});
+    prices.push_back ({"2024-01-08", 185.56});
 
-
-    // Task 4: add the 5 trading days with push_back (L6)
-    //   2024-01-02  185.64
-    //   2024-01-03  184.25
-    //   2024-01-04  181.91
-    //   2024-01-05  181.18
-    //   2024-01-08  185.56
-
-
-    // Task 5: print every day (L3, L9)
-    //   for loop from i = 0 to prices.size()
-    //   each line: date, two spaces, close, then "\n"
-
-
+    for(unsigned int i = 0; i < prices.size(); ++i) {
+        std::cout << prices[i].date << "  " <<  prices[i].close << "\n" ;
+    }
     return 0;
 }
