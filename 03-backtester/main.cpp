@@ -5,11 +5,13 @@
 //   Test a moving-average trading strategy on historical price data
 //   and report profit, maximum drawdown and number of trades.
 //
-// Stage 1 (this stage): store price data and print it
+// Stage 1: store price data and print it
 //   Goal: save 5 trading days (date + closing price) in a vector
 //         of a custom type Bar, and print them line by line.
 //
 // Stage 2: daily returns, mean, best and worst day
+//
+// Stage 3: functions
 // =====================================================================
 
 
@@ -17,11 +19,74 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <cassert>
 
 struct Bar {
     std::string date;
     double close;
 };
+
+ // Calculate the mean return
+// PRE:  returns is not empty
+// POST: returns the mean of all values
+
+double mean(std::vector<double> returns){
+    assert(returns.size() > 0);
+    double sum = 0;
+    for(unsigned int i = 0; i < returns.size(); ++i) {
+        sum += returns[i];
+    }
+
+    return sum / returns.size();  
+}
+
+// Calculate max_value and min_value 
+// PRE:  returns is not empty
+// POST: returns the largest / smallest value
+
+double max_value(std::vector<double> returns){
+    assert(returns.size() > 0);
+    double largest = returns[0];
+    for(unsigned int i = 1; i < returns.size(); ++i){
+        if (returns[i] > largest){
+            largest = returns[i];
+        }
+    }
+    return largest;
+}
+
+double min_value(std::vector<double> returns){
+    assert(returns.size() > 0);
+    double smallest = returns[0];
+    for(unsigned int i = 1; i < returns.size(); ++i){
+        if (returns[i] < smallest){
+            smallest = returns[i];
+        }
+    }
+    return smallest;
+}
+
+
+
+// Task 11: moving_average (L4, L5)
+// PRE:  k > 0, day < prices.size(), day + 1 >= k
+// POST: returns the mean close price of the k days ending at position day
+//   parameters: std::vector<Bar> prices, unsigned int day, unsigned int k
+//   loop from position day + 1 - k up to and including day
+
+double moving_average(std::vector<Bar> prices, unsigned int day, unsigned int k) {
+    assert(k > 0);
+    assert(day < prices.size());
+    assert(day + 1 >= k);
+
+    double sum = 0;
+    for (unsigned int i = day + 1 - k; i <= day; ++i) {
+        sum += prices[i].close;
+    }
+    return sum / k;
+}
+
+
 
 int main() {
     std::vector<Bar> prices;
@@ -50,30 +115,20 @@ int main() {
     }
 
     // Calculate the mean return
-    double sum = 0;
-    for(unsigned int i = 0; i < returns.size(); ++i) {
-        sum += returns[i];
-    }
-
-    double mean = sum / returns.size(); 
-    std::cout << "The price moved about " << mean * 100 << "%" << " on a typical day." << "\n"; 
+    double m = mean(returns); 
+    std::cout << "The price moved about " << m * 100 << "%" << " on a typical day." << "\n"; 
 
     // Print the best and worst day
-    double best_day = returns[0];
-    for(unsigned int i = 1; i < returns.size(); ++i){
-        if (returns[i] > best_day){
-            best_day = returns[i];
-        }
-    }
-    std::cout << "Best day: " << best_day * 100 << "%" << "\n";
+    double b = max_value(returns);
+    std::cout << "Best day: " << b * 100 << "%" << "\n";
 
-    double worst_day = returns[0];
-    for(unsigned int i = 1; i < returns.size(); ++i){
-        if (returns[i] < worst_day){
-            worst_day = returns[i];
-        }
+    double w = min_value(returns);
+    std::cout << "Worst day: " << w * 100 << "%" << "\n";
+
+        // 3-day moving average for every day from position 2 on
+    for (unsigned int i = 2; i < prices.size(); ++i) {
+        std::cout << prices[i].date << "  3-day average: " << moving_average(prices, i, 3) << "\n";
     }
-    std::cout << "Worst day: " << worst_day * 100 << "%" << "\n";
 
     return 0;
 }
