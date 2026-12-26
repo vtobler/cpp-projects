@@ -22,6 +22,8 @@
 // Stage 7a: recursion and binary search
 //
 // Stage 7b: merge sort
+//
+// Stage 8: a portfolio class
 // =====================================================================
 
 
@@ -38,10 +40,57 @@ struct Bar {
     int cents;
 };
 
+// A portfolio: how much cash and how many shares you own
+// cash is stored in whole cents (e.g. 100000 = 1000.00)
+// cash and shares are private, so they can only change through the class's own functions
+
+class Portfolio {
+private:
+    int cash;
+    int shares;
+
+public:
+    Portfolio(int start_cash) {
+        cash = start_cash;
+        shares = 0;
+    }
+
+    int get_cash() const {
+        return cash;
+    }
+
+    int get_shares() const {
+        return shares;
+    }
+
+    bool buy(int price, int amount) {
+        int cost = price * amount;
+        if (cost > cash){
+            return false;
+        }
+        else{
+            cash -= cost;
+            shares += amount;
+            return true;
+        }
+    }
+
+    bool sell(int price, int amount) {
+        int gain = price * amount;
+        if (amount > shares){
+            return false;
+        }
+        else{
+            cash += gain;
+            shares -= amount;
+            return true;
+        }
+    }
+};
+
 // Calculate to_cents
 // PRE:  price >= 0
 // POST: returns the price in whole cents, rounded (e.g. 185.64 -> 18564)
-//   int(price * 100 + 0.5): the + 0.5 turns cutting off into rounding
 
 int to_cents(double price){
     return int(price * 100 + 0.5); 
@@ -75,8 +124,6 @@ Bar parse_line(const std::string& line) {
 // Calculate print_money
 // PRE:  cents >= 0
 // POST: prints the amount as dollars.cents (e.g. 18505 -> 185.05)
-//   void function; cents / 100 = dollars, cents % 100 = cents
-//   if the cents part is below 10, print a "0" first
 
 void print_money(int cents) {
     std::cout << cents / 100 << ".";
@@ -152,8 +199,6 @@ double min_value(const std::vector<double>& returns){
 // Calculate moving_average
 // PRE:  k > 0, day < prices.size(), day + 1 >= k
 // POST: returns the mean close price of the k days ending at position day
-//   parameters: const std::vector<Bar>& prices, unsigned int day, unsigned int k
-//   loop from position day + 1 - k up to and including day
 
 double moving_average(const std::vector<Bar>& prices, unsigned int day, unsigned int k) {
     assert(k > 0);
@@ -182,9 +227,6 @@ void compute_returns(const std::vector<Bar>& prices, std::vector<double>& return
 // Calculate merge
 // PRE:  a and b are each sorted (smallest first)
 // POST: returns one sorted list with all elements of a and b
-//   two positions i (in a) and j (in b), both start at 0
-//   while both lists have elements left: push_back the smaller one, move on
-//   then push_back what is left over in a, then what is left over in b
 
 std::vector<double> merge(const std::vector<double>& a, const std::vector<double>& b) {
     std::vector<double> result;
@@ -214,11 +256,8 @@ std::vector<double> merge(const std::vector<double>& a, const std::vector<double
     return result;
 }
 
-// Task 24: merge_sort (L9, L11)
+//  merge_sort 
 // POST: returns the values sorted from smallest to largest
-//   base case: size <= 1 -> return the list as it is
-//   split into left half and right half (two new vectors)
-//   return merge(merge_sort(left), merge_sort(right))
 
 std::vector<double> merge_sort(const std::vector<double>& values) {
     if (values.size() <= 1){
@@ -241,6 +280,8 @@ std::vector<double> merge_sort(const std::vector<double>& values) {
         return merge(merge_sort(left), merge_sort(right));
     }
 }
+
+
 
 
 int main() {
@@ -305,6 +346,20 @@ int main() {
         print_money(prices[pos].cents);
         std::cout << "\n";
     }
+
+
+    // Portfolio test
+    Portfolio p(100000);
+    std::cout << "buy 3 at 181.18: " << p.buy(18118, 3) << "\n";
+    std::cout << "Cash: ";
+    print_money(p.get_cash());
+    std::cout << "  Shares: " << p.get_shares() << "\n";
+
+    std::cout << "buy 10 at 185.56: " << p.buy(18556, 10) << "\n";
+    std::cout << "sell 3 at 185.56: " << p.sell(18556, 3) << "\n";
+    std::cout << "Cash: ";
+    print_money(p.get_cash());
+    std::cout << "  Shares: " << p.get_shares() << "\n";
 
     return 0;
 }
