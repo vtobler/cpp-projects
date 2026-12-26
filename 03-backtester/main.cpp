@@ -16,6 +16,8 @@
 // Stage 4: references 
 //
 // Stage 5: read prices from a CSV file (L7)
+//
+// Stage 6: money as whole cents
 // =====================================================================
 
 
@@ -29,7 +31,21 @@
 struct Bar {
     std::string date;
     double close;
+    int cents;
 };
+
+// Calculate to_cents
+// PRE:  price >= 0
+// POST: returns the price in whole cents, rounded (e.g. 185.64 -> 18564)
+//   int(price * 100 + 0.5): the + 0.5 turns cutting off into rounding
+
+int to_cents(double price){
+    return int(price * 100 + 0.5); 
+ }
+
+// Turn one CSV line into a Bar
+// PRE:  line has the form "date,close", e.g. "2024-01-02,185.64"
+// POST: returns a Bar with that date, close and cents
 
 Bar parse_line(const std::string& line) {
     std::string date = "";        // collects the characters before the comma
@@ -48,7 +64,28 @@ Bar parse_line(const std::string& line) {
         }
     }
 
-    return {date, std::stod(number)};
+    double price = std::stod(number);
+    return {date, price, to_cents(price)};
+}
+
+
+
+
+
+
+
+// Calculate print_money
+// PRE:  cents >= 0
+// POST: prints the amount as dollars.cents (e.g. 18505 -> 185.05)
+//   void function; cents / 100 = dollars, cents % 100 = cents
+//   if the cents part is below 10, print a "0" first
+
+void print_money(int cents) {
+    std::cout << cents / 100 << ".";
+    if (cents % 100 < 10) {
+        std::cout << "0";
+    }
+    std::cout << cents % 100;
 }
 
  // Calculate the mean return
@@ -137,8 +174,11 @@ int main() {
         prices.push_back(parse_line(line));
     }
 
-    for(unsigned int i = 0; i < prices.size(); ++i) {
-        std::cout << prices[i].date << "  " <<  prices[i].close << "\n" ;
+    // Print the prices (from whole cents)
+    for (unsigned int i = 0; i < prices.size(); ++i) {
+        std::cout << prices[i].date << "  ";
+        print_money(prices[i].cents);
+        std::cout << "\n";
     }
 
     // Calculate the daily returns
