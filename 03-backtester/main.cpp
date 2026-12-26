@@ -20,6 +20,8 @@
 // Stage 6: money as whole cents
 //
 // Stage 7a: recursion and binary search
+//
+// Stage 7b: merge sort
 // =====================================================================
 
 
@@ -174,6 +176,69 @@ void compute_returns(const std::vector<Bar>& prices, std::vector<double>& return
     for (unsigned int i = 1; i < prices.size(); ++i) {
         double r = (prices[i].close - prices[i - 1].close) / prices[i - 1].close;
         returns.push_back(r);
+    }
+}
+
+// Calculate merge
+// PRE:  a and b are each sorted (smallest first)
+// POST: returns one sorted list with all elements of a and b
+//   two positions i (in a) and j (in b), both start at 0
+//   while both lists have elements left: push_back the smaller one, move on
+//   then push_back what is left over in a, then what is left over in b
+
+std::vector<double> merge(const std::vector<double>& a, const std::vector<double>& b) {
+    std::vector<double> result;
+    unsigned int i = 0;     // top of pile a
+    unsigned int j = 0;     // top of pile b
+
+    while (i < a.size() && j < b.size()) {     // both piles still have cards
+        if (a[i] <= b[j]) {               // is the top of a smaller (or equal)?
+            result.push_back(a[i]);
+            i += 1;                  // pile a moves on
+        }
+        else {
+            result.push_back(b[j]);
+            j += 1;                  // pile b moves on
+        }
+    }
+
+    while (i < a.size()) {       // leftover cards in a
+        result.push_back(a[i]);
+        ++i;
+    }
+    while (j < b.size()) {       // leftover cards in b
+        result.push_back(b[j]);
+        ++j;
+    }
+
+    return result;
+}
+
+// Task 24: merge_sort (L9, L11)
+// POST: returns the values sorted from smallest to largest
+//   base case: size <= 1 -> return the list as it is
+//   split into left half and right half (two new vectors)
+//   return merge(merge_sort(left), merge_sort(right))
+
+std::vector<double> merge_sort(const std::vector<double>& values) {
+    if (values.size() <= 1){
+        return values;
+    }
+
+    else {
+        unsigned int n = values.size() / 2;
+        std::vector<double> left;
+        std::vector<double> right;
+
+        for(unsigned int i = 0; i < values.size(); ++i){
+            if (i < n){
+                left.push_back(values[i]);
+            }
+            else{
+                right.push_back(values[i]); 
+            }
+        }
+        return merge(merge_sort(left), merge_sort(right));
     }
 }
 
