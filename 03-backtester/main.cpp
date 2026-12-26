@@ -18,6 +18,8 @@
 // Stage 5: read prices from a CSV file (L7)
 //
 // Stage 6: money as whole cents
+//
+// Stage 7a: recursion and binary search
 // =====================================================================
 
 
@@ -68,12 +70,6 @@ Bar parse_line(const std::string& line) {
     return {date, price, to_cents(price)};
 }
 
-
-
-
-
-
-
 // Calculate print_money
 // PRE:  cents >= 0
 // POST: prints the amount as dollars.cents (e.g. 18505 -> 185.05)
@@ -86,6 +82,27 @@ void print_money(int cents) {
         std::cout << "0";
     }
     std::cout << cents % 100;
+}
+
+// Find the position of a date with binary search (recursive)
+// PRE:  prices is sorted by date (oldest first)
+// POST: returns the position of the day with that date, or -1 if it is not there
+
+int find_date(const std::vector<Bar>& prices, const std::string& wanted, int low, int high) {
+    if (low > high) {
+        return -1;
+    }
+    int n = (low + high) / 2;
+
+    if (prices[n].date == wanted) {
+        return n;
+    }
+    else if (wanted < prices[n].date) {
+        return find_date(prices, wanted, low, n - 1);
+    }
+    else {
+        return find_date(prices, wanted, n + 1, high);
+    }
 }
 
  // Calculate the mean return
@@ -207,9 +224,21 @@ int main() {
     double w = min_value(returns);
     std::cout << "Worst day: " << w * 100 << "%" << "\n";
 
-        // 3-day moving average for every day from position 2 on
+    // 3-day moving average for every day from position 2 on
     for (unsigned int i = 2; i < prices.size(); ++i) {
         std::cout << prices[i].date << "  3-day average: " << moving_average(prices, i, 3) << "\n";
+    }
+
+
+    // Find the price on a given date with binary search
+    int pos = find_date(prices, "2024-01-05", 0, prices.size() - 1);
+    if (pos == -1) {
+        std::cout << "2024-01-05: not found\n";
+    }
+    else {
+        std::cout << "2024-01-05: price ";
+        print_money(prices[pos].cents);
+        std::cout << "\n";
     }
 
     return 0;
