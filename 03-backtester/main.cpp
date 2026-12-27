@@ -26,6 +26,8 @@
 // Stage 8: a portfolio class
 //
 // Stage 9: a linked list of orders
+//
+// Stage 10: rule of three (destructor, copying)
 // =====================================================================
 
 
@@ -67,6 +69,35 @@ public:
         cash = start_cash;
         shares = 0;
         first = nullptr;
+    }
+
+    ~Portfolio(){
+        Order* box = first;
+        while (box != nullptr){
+            Order* after = box -> next;
+            delete box;
+            box = after;
+        }
+    }
+
+    Portfolio(const Portfolio& other) {
+        cash = other.cash;
+        shares = other.shares;
+        first = nullptr;
+
+        Order* last = nullptr;
+        Order* box = other.first;
+        while (box != nullptr) {
+            Order* copy = new Order{box->date, box->price, box->amount, box->is_buy, nullptr};
+            if (first == nullptr) {
+                first = copy;
+            }
+            else {
+                last->next = copy;
+            }
+            last = copy;
+            box = box->next;
+        }
     }
 
     int get_cash() const {
@@ -389,7 +420,13 @@ int main() {
     std::cout << "Orders:\n";
     p.print_orders();
 
-
+    // Copy test
+    Portfolio q = p;                       // q gets its own copy of p's orders
+    q.buy("2024-01-09", 18000, 1);         // only q buys
+    std::cout << "p:\n";
+    p.print_orders();
+    std::cout << "q:\n";
+    q.print_orders();
   
 
     return 0;
