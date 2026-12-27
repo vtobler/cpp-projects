@@ -24,6 +24,8 @@
 // Stage 7b: merge sort
 //
 // Stage 8: a portfolio class
+//
+// Stage 9: a linked list of orders
 // =====================================================================
 
 
@@ -40,6 +42,16 @@ struct Bar {
     int cents;
 };
 
+struct Order {
+    std::string date; // date of order
+    int price;        // in cents
+    int amount;       // number of shares
+    bool is_buy;      // true = buy, false = sell
+    Order* next;      // house number of the next order (or nullptr)
+};
+
+
+
 // A portfolio: how much cash and how many shares you own
 // cash is stored in whole cents (e.g. 100000 = 1000.00)
 // cash and shares are private, so they can only change through the class's own functions
@@ -48,11 +60,13 @@ class Portfolio {
 private:
     int cash;
     int shares;
+    Order* first;
 
 public:
     Portfolio(int start_cash) {
         cash = start_cash;
         shares = 0;
+        first = nullptr;
     }
 
     int get_cash() const {
@@ -63,7 +77,7 @@ public:
         return shares;
     }
 
-    bool buy(int price, int amount) {
+    bool buy(const std::string& date, int price, int amount) { 
         int cost = price * amount;
         if (cost > cash){
             return false;
@@ -71,11 +85,12 @@ public:
         else{
             cash -= cost;
             shares += amount;
+            first = new Order{date, price, amount, true, first};
             return true;
         }
     }
 
-    bool sell(int price, int amount) {
+    bool sell(const std::string& date, int price, int amount) {
         int gain = price * amount;
         if (amount > shares){
             return false;
@@ -83,7 +98,22 @@ public:
         else{
             cash += gain;
             shares -= amount;
+            first = new Order{date, price, amount, false, first};
             return true;
+        }
+    }
+    void print_orders() const {
+        Order* box = first;
+        while (box != nullptr) {
+            std::cout << box->date << " ";
+            if (box->is_buy) {
+                std::cout << "buy ";
+            }
+            else {
+                std::cout << "sell ";
+            }
+            std::cout << box->amount << "\n";
+            box = box->next;
         }
     }
 };
@@ -350,16 +380,17 @@ int main() {
 
     // Portfolio test
     Portfolio p(100000);
-    std::cout << "buy 3 at 181.18: " << p.buy(18118, 3) << "\n";
+    p.buy("2024-01-05", 18118, 3);
+    p.buy("2024-01-08", 18556, 10);     // too expensive: refused, no order written down
+    p.sell("2024-01-08", 18556, 3);
     std::cout << "Cash: ";
     print_money(p.get_cash());
-    std::cout << "  Shares: " << p.get_shares() << "\n";
+    std::cout << "\n";
+    std::cout << "Orders:\n";
+    p.print_orders();
 
-    std::cout << "buy 10 at 185.56: " << p.buy(18556, 10) << "\n";
-    std::cout << "sell 3 at 185.56: " << p.sell(18556, 3) << "\n";
-    std::cout << "Cash: ";
-    print_money(p.get_cash());
-    std::cout << "  Shares: " << p.get_shares() << "\n";
+
+  
 
     return 0;
 }
