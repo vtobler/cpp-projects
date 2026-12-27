@@ -64,23 +64,17 @@ private:
     int shares;
     Order* first;
 
-public:
-    Portfolio(int start_cash) {
-        cash = start_cash;
-        shares = 0;
-        first = nullptr;
-    }
-
-    ~Portfolio(){
+    void clear() {
         Order* box = first;
         while (box != nullptr){
             Order* after = box -> next;
             delete box;
             box = after;
         }
+        first = nullptr;
     }
 
-    Portfolio(const Portfolio& other) {
+    void copy_from(const Portfolio& other) {
         cash = other.cash;
         shares = other.shares;
         first = nullptr;
@@ -98,6 +92,30 @@ public:
             last = copy;
             box = box->next;
         }
+    }
+    
+
+public:
+    Portfolio(int start_cash) {
+        cash = start_cash;
+        shares = 0;
+        first = nullptr;
+    }
+
+    ~Portfolio() {
+        clear();
+    }
+
+    Portfolio& operator=(const Portfolio& other) {
+        if (this != &other) {
+            clear();
+            copy_from(other);
+        }
+        return *this;
+    }
+
+    Portfolio(const Portfolio& other) {
+        copy_from(other);
     }
 
     int get_cash() const {
@@ -427,6 +445,13 @@ int main() {
     p.print_orders();
     std::cout << "q:\n";
     q.print_orders();
+
+    // Assignment test
+    Portfolio r(50000);
+    r.buy("2024-01-02", 18564, 1);        // r has its own order first
+    r = p;                                 // now r becomes a copy of p
+    std::cout << "r:\n";
+    r.print_orders();
   
 
     return 0;
