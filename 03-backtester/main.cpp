@@ -1,36 +1,26 @@
 // =====================================================================
-// 03-backtester: a C++ backtester for a simple trading strategy
+// Backtester for a moving-average trading strategy
 // =====================================================================
-// Goal of the whole project:
-//   Test a moving-average trading strategy on historical price data
-//   and report profit, maximum drawdown and number of trades.
+// Reads daily closing prices from prices.csv, computes return
+// statistics, and tests a simple strategy:
 //
-// Stage 1: store price data and print it
-//   Goal: save 5 trading days (date + closing price) in a vector
-//         of a custom type Bar, and print them line by line.
+//   - buy  when the price closes above its k-day moving average
+//   - sell when the price closes below its k-day moving average
 //
-// Stage 2: daily returns, mean, best and worst day
+// At the end it reports the trades, final value, profit,
+// number of trades and maximum drawdown.
 //
-// Stage 3: functions
+// Structure of this file:
+//   1. Data types       Bar (one trading day), Order (one trade)
+//   2. Portfolio        cash, shares and a linked list of orders
+//   3. Reading data     CSV parsing, prices stored in whole cents
+//   4. Statistics       returns, mean, best/worst day, moving average
+//   5. Algorithms       recursive binary search, merge sort
+//   6. main             report and strategy backtest
 //
-// Stage 4: references 
-//
-// Stage 5: read prices from a CSV file (L7)
-//
-// Stage 6: money as whole cents
-//
-// Stage 7a: recursion and binary search
-//
-// Stage 7b: merge sort
-//
-// Stage 8: a portfolio class
-//
-// Stage 9: a linked list of orders
-//
-// Stage 10: rule of three (destructor, copying)
+// Build and run (from this folder):
+//   g++ main.cpp -o main && ./main
 // =====================================================================
-
-
 
 #include <iostream>
 #include <string>
@@ -38,42 +28,56 @@
 #include <cassert>
 #include <fstream>
 
+
+// =====================================================================
+// 1. Data types
+// =====================================================================
+
+// One trading day: date, closing price, and the same price in whole cents
 struct Bar {
     std::string date;
     double close;
     int cents;
 };
 
+// One trade, stored as a node of a linked list
 struct Order {
-    std::string date; // date of order
-    int price;        // in cents
-    int amount;       // number of shares
-    bool is_buy;      // true = buy, false = sell
-    Order* next;      // house number of the next order (or nullptr)
+    std::string date;   // day of the trade
+    int price;          // price per share in cents
+    int amount;         // number of shares
+    bool is_buy;        // true = buy, false = sell
+    Order* next;        // next order in the list (nullptr if it is the last one)
 };
 
 
-
-// A portfolio: how much cash and how many shares you own
-// cash is stored in whole cents (e.g. 100000 = 1000.00)
-// cash and shares are private, so they can only change through the class's own functions
+// =====================================================================
+// 2. Portfolio
+// =====================================================================
+// Holds cash (in whole cents) and shares. Cash and shares are private,
+// so they can only change through buy() and sell(), which refuse
+// trades that are not possible.
+// Every trade is recorded in a linked list of Order nodes.
+// The class owns that list, so it follows the rule of three:
+// destructor, copy constructor and assignment operator.
 
 class Portfolio {
 private:
     int cash;
     int shares;
-    Order* first;
+    Order* first;   // most recent order (nullptr = no orders yet)
 
+    // Deletes all orders in the list
     void clear() {
         Order* box = first;
-        while (box != nullptr){
-            Order* after = box -> next;
+        while (box != nullptr) {
+            Order* after = box->next;
             delete box;
             box = after;
         }
         first = nullptr;
     }
 
+    // Makes this portfolio a copy of other, with its own new order nodes
     void copy_from(const Portfolio& other) {
         cash = other.cash;
         shares = other.shares;
@@ -93,7 +97,6 @@ private:
             box = box->next;
         }
     }
-    
 
 public:
     Portfolio(int start_cash) {
@@ -102,8 +105,8 @@ public:
         first = nullptr;
     }
 
-    ~Portfolio() {
-        clear();
+    Portfolio(const Portfolio& other) {
+        copy_from(other);
     }
 
     Portfolio& operator=(const Portfolio& other) {
@@ -114,8 +117,8 @@ public:
         return *this;
     }
 
-    Portfolio(const Portfolio& other) {
-        copy_from(other);
+    ~Portfolio() {
+        clear();
     }
 
     int get_cash() const {
@@ -126,31 +129,30 @@ public:
         return shares;
     }
 
-    bool buy(const std::string& date, int price, int amount) { 
+    // Buys amount shares at price (in cents). Returns false if there is not enough cash.
+    bool buy(const std::string& date, int price, int amount) {
         int cost = price * amount;
-        if (cost > cash){
+        if (cost > cash) {
             return false;
         }
-        else{
-            cash -= cost;
-            shares += amount;
-            first = new Order{date, price, amount, true, first};
-            return true;
-        }
+        cash -= cost;
+        shares += amount;
+        first = new Order{date, price, amount, true, first};
+        return true;
     }
 
+    // Sells amount shares at price (in cents). Returns false if there are not enough shares.
     bool sell(const std::string& date, int price, int amount) {
-        int gain = price * amount;
-        if (amount > shares){
+        if (amount > shares) {
             return false;
         }
-        else{
-            cash += gain;
-            shares -= amount;
-            first = new Order{date, price, amount, false, first};
-            return true;
-        }
+        cash += price * amount;
+        shares -= amount;
+        first = new Order{date, price, amount, false, first};
+        return true;
     }
+
+    // Prints all orders, most recent first
     void print_orders() const {
         Order* box = first;
         while (box != nullptr) {
@@ -165,33 +167,47 @@ public:
             box = box->next;
         }
     }
+
+    // Returns the number of orders
+    int count_orders() const {
+        int count = 0;
+        Order* box = first;
+        while (box != nullptr) {
+            count += 1;
+            box = box->next;
+        }
+        return count;
+    }
 };
 
-// Calculate to_cents
+
+// =====================================================================
+// 3. Reading data and money in whole cents
+// =====================================================================
+// Money is stored as whole cents (int) instead of double, because
+// double cannot store values like 0.1 exactly and small errors add up.
+
 // PRE:  price >= 0
 // POST: returns the price in whole cents, rounded (e.g. 185.64 -> 18564)
+int to_cents(double price) {
+    return int(price * 100 + 0.5);   // + 0.5 turns cutting off into rounding
+}
 
-int to_cents(double price){
-    return int(price * 100 + 0.5); 
- }
-
-// Turn one CSV line into a Bar
 // PRE:  line has the form "date,close", e.g. "2024-01-02,185.64"
 // POST: returns a Bar with that date, close and cents
-
 Bar parse_line(const std::string& line) {
-    std::string date = "";        // collects the characters before the comma
-    std::string number = "";      // collects the characters after the comma
-    bool after_comma = false;     // have we passed the comma yet?
+    std::string date = "";        // characters before the comma
+    std::string number = "";      // characters after the comma
+    bool after_comma = false;     // has the comma been passed?
 
     for (unsigned int i = 0; i < line.size(); ++i) {
         if (line[i] == ',') {
-            after_comma = true;                   // 1. we've reached the comma
+            after_comma = true;
         }
-        else if (!after_comma) {           // 2. still before the comma?
+        else if (!after_comma) {
             date += line[i];
         }
-        else {                    // 3. after the comma
+        else {
             number += line[i];
         }
     }
@@ -200,11 +216,12 @@ Bar parse_line(const std::string& line) {
     return {date, price, to_cents(price)};
 }
 
-// Calculate print_money
-// PRE:  cents >= 0
-// POST: prints the amount as dollars.cents (e.g. 18505 -> 185.05)
-
+// POST: prints an amount of cents as dollars.cents (e.g. 18505 -> 185.05, -250 -> -2.50)
 void print_money(int cents) {
+    if (cents < 0) {
+        std::cout << "-";
+        cents = -cents;
+    }
     std::cout << cents / 100 << ".";
     if (cents % 100 < 10) {
         std::cout << "0";
@@ -212,89 +229,13 @@ void print_money(int cents) {
     std::cout << cents % 100;
 }
 
-// Find the position of a date with binary search (recursive)
-// PRE:  prices is sorted by date (oldest first)
-// POST: returns the position of the day with that date, or -1 if it is not there
 
-int find_date(const std::vector<Bar>& prices, const std::string& wanted, int low, int high) {
-    if (low > high) {
-        return -1;
-    }
-    int n = (low + high) / 2;
+// =====================================================================
+// 4. Statistics
+// =====================================================================
 
-    if (prices[n].date == wanted) {
-        return n;
-    }
-    else if (wanted < prices[n].date) {
-        return find_date(prices, wanted, low, n - 1);
-    }
-    else {
-        return find_date(prices, wanted, n + 1, high);
-    }
-}
-
- // Calculate the mean return
-// PRE:  returns is not empty
-// POST: returns the mean of all values
-
-double mean(const std::vector<double>& returns){
-    assert(returns.size() > 0);
-    double sum = 0;
-    for(unsigned int i = 0; i < returns.size(); ++i) {
-        sum += returns[i];
-    }
-
-    return sum / returns.size();  
-}
-
-// Calculate max_value and min_value 
-// PRE:  returns is not empty
-// POST: returns the largest / smallest value
-
-double max_value(const std::vector<double>& returns){
-    assert(returns.size() > 0);
-    double largest = returns[0];
-    for(unsigned int i = 1; i < returns.size(); ++i){
-        if (returns[i] > largest){
-            largest = returns[i];
-        }
-    }
-    return largest;
-}
-
-double min_value(const std::vector<double>& returns){
-    assert(returns.size() > 0);
-    double smallest = returns[0];
-    for(unsigned int i = 1; i < returns.size(); ++i){
-        if (returns[i] < smallest){
-            smallest = returns[i];
-        }
-    }
-    return smallest;
-}
-
-
-
-// Calculate moving_average
-// PRE:  k > 0, day < prices.size(), day + 1 >= k
-// POST: returns the mean close price of the k days ending at position day
-
-double moving_average(const std::vector<Bar>& prices, unsigned int day, unsigned int k) {
-    assert(k > 0);
-    assert(day < prices.size());
-    assert(day + 1 >= k);
-
-    double sum = 0;
-    for (unsigned int i = day + 1 - k; i <= day; ++i) {
-        sum += prices[i].close;
-    }
-    return sum / k;
-}
-
-// Calculate the daily returns
 // PRE:  prices has at least 2 days
 // POST: returns contains one daily return for each day from position 1 on
-
 void compute_returns(const std::vector<Bar>& prices, std::vector<double>& returns) {
     assert(prices.size() >= 2);
     for (unsigned int i = 1; i < prices.size(); ++i) {
@@ -303,70 +244,155 @@ void compute_returns(const std::vector<Bar>& prices, std::vector<double>& return
     }
 }
 
-// Calculate merge
+// PRE:  values is not empty
+// POST: returns the mean of all values
+double mean(const std::vector<double>& values) {
+    assert(values.size() > 0);
+    double sum = 0;
+    for (unsigned int i = 0; i < values.size(); ++i) {
+        sum += values[i];
+    }
+    return sum / values.size();
+}
+
+// PRE:  values is not empty
+// POST: returns the largest value
+double max_value(const std::vector<double>& values) {
+    assert(values.size() > 0);
+    double largest = values[0];
+    for (unsigned int i = 1; i < values.size(); ++i) {
+        if (values[i] > largest) {
+            largest = values[i];
+        }
+    }
+    return largest;
+}
+
+// PRE:  values is not empty
+// POST: returns the smallest value
+double min_value(const std::vector<double>& values) {
+    assert(values.size() > 0);
+    double smallest = values[0];
+    for (unsigned int i = 1; i < values.size(); ++i) {
+        if (values[i] < smallest) {
+            smallest = values[i];
+        }
+    }
+    return smallest;
+}
+
+// PRE:  k > 0, day < prices.size(), day + 1 >= k
+// POST: returns the mean close price of the k days ending at position day
+double moving_average(const std::vector<Bar>& prices, unsigned int day, unsigned int k) {
+    assert(k > 0);
+    assert(day < prices.size());
+    assert(day + 1 >= k);   // written without subtraction to avoid the unsigned trap
+
+    double sum = 0;
+    for (unsigned int i = day + 1 - k; i <= day; ++i) {
+        sum += prices[i].close;
+    }
+    return sum / k;
+}
+
+
+// =====================================================================
+// 5. Algorithms
+// =====================================================================
+
+// Recursive binary search for a date.
+// PRE:  prices is sorted by date (oldest first)
+// POST: returns the position of the day with that date, or -1 if it is not there
+int find_date(const std::vector<Bar>& prices, const std::string& wanted, int low, int high) {
+    if (low > high) {
+        return -1;                                      // empty range: not found
+    }
+    int n = (low + high) / 2;
+
+    if (prices[n].date == wanted) {
+        return n;
+    }
+    else if (wanted < prices[n].date) {
+        return find_date(prices, wanted, low, n - 1);   // search the left half
+    }
+    else {
+        return find_date(prices, wanted, n + 1, high);  // search the right half
+    }
+}
+
 // PRE:  a and b are each sorted (smallest first)
 // POST: returns one sorted list with all elements of a and b
-
 std::vector<double> merge(const std::vector<double>& a, const std::vector<double>& b) {
     std::vector<double> result;
-    unsigned int i = 0;     // top of pile a
-    unsigned int j = 0;     // top of pile b
+    unsigned int i = 0;     // next element of a
+    unsigned int j = 0;     // next element of b
 
-    while (i < a.size() && j < b.size()) {     // both piles still have cards
-        if (a[i] <= b[j]) {               // is the top of a smaller (or equal)?
+    while (i < a.size() && j < b.size()) {
+        if (a[i] <= b[j]) {
             result.push_back(a[i]);
-            i += 1;                  // pile a moves on
+            ++i;
         }
         else {
             result.push_back(b[j]);
-            j += 1;                  // pile b moves on
+            ++j;
         }
     }
-
-    while (i < a.size()) {       // leftover cards in a
+    while (i < a.size()) {      // leftovers in a
         result.push_back(a[i]);
         ++i;
     }
-    while (j < b.size()) {       // leftover cards in b
+    while (j < b.size()) {      // leftovers in b
         result.push_back(b[j]);
         ++j;
     }
-
     return result;
 }
 
-//  merge_sort 
+// Recursive merge sort.
 // POST: returns the values sorted from smallest to largest
-
 std::vector<double> merge_sort(const std::vector<double>& values) {
-    if (values.size() <= 1){
-        return values;
+    if (values.size() <= 1) {
+        return values;          // 0 or 1 element: already sorted
     }
 
-    else {
-        unsigned int n = values.size() / 2;
-        std::vector<double> left;
-        std::vector<double> right;
-
-        for(unsigned int i = 0; i < values.size(); ++i){
-            if (i < n){
-                left.push_back(values[i]);
-            }
-            else{
-                right.push_back(values[i]); 
-            }
+    unsigned int n = values.size() / 2;
+    std::vector<double> left;
+    std::vector<double> right;
+    for (unsigned int i = 0; i < values.size(); ++i) {
+        if (i < n) {
+            left.push_back(values[i]);
         }
-        return merge(merge_sort(left), merge_sort(right));
+        else {
+            right.push_back(values[i]);
+        }
     }
+
+    std::vector<double> sorted_left = merge_sort(left);
+    std::vector<double> sorted_right = merge_sort(right);
+    return merge(sorted_left, sorted_right);
+}
+
+// PRE:  values is not empty
+// POST: returns the median (middle value of the sorted list,
+//       or the mean of the two middle values if the size is even)
+double median(const std::vector<double>& values) {
+    assert(values.size() > 0);
+    std::vector<double> sorted = merge_sort(values);
+    unsigned int mid = sorted.size() / 2;
+    if (sorted.size() % 2 == 1) {
+        return sorted[mid];
+    }
+    return (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 
-
+// =====================================================================
+// 6. main: report and strategy backtest
+// =====================================================================
 
 int main() {
+    // ----- Read the data -----
     std::vector<Bar> prices;
-
-    // Read the prices from the CSV file
     std::ifstream file("prices.csv");
     assert(file.is_open());
 
@@ -375,84 +401,90 @@ int main() {
     while (std::getline(file, line)) {
         prices.push_back(parse_line(line));
     }
+    assert(prices.size() >= 2);
 
-    // Print the prices (from whole cents)
-    for (unsigned int i = 0; i < prices.size(); ++i) {
-        std::cout << prices[i].date << "  ";
-        print_money(prices[i].cents);
-        std::cout << "\n";
-    }
+    std::cout << "=== Data ===\n";
+    std::cout << prices.size() << " trading days from " << prices[0].date
+              << " to " << prices[prices.size() - 1].date << "\n";
+    std::cout << "First close: ";
+    print_money(prices[0].cents);
+    std::cout << "\nLast close:  ";
+    print_money(prices[prices.size() - 1].cents);
+    std::cout << "\n";
 
-    // Calculate the daily returns
-    std::vector<double> returns;
-    compute_returns(prices, returns);
-
-    // Print the daily returns
-    for (unsigned int i = 1; i < prices.size(); ++i) {
-        double r = returns[i - 1];
-        if (r < 0) {
-            std::cout << prices[i].date << ": Price fell (-) " << r * -100 << "%" << "\n";
-        }
-        else {
-            std::cout << prices[i].date << ": Price rose (+) " << r * 100 << "%" << "\n";
-        }
-    }
-
-    // Calculate the mean return
-    double m = mean(returns); 
-    std::cout << "The price moved about " << m * 100 << "%" << " on a typical day." << "\n"; 
-
-    // Print the best and worst day
-    double b = max_value(returns);
-    std::cout << "Best day: " << b * 100 << "%" << "\n";
-
-    double w = min_value(returns);
-    std::cout << "Worst day: " << w * 100 << "%" << "\n";
-
-    // 3-day moving average for every day from position 2 on
-    for (unsigned int i = 2; i < prices.size(); ++i) {
-        std::cout << prices[i].date << "  3-day average: " << moving_average(prices, i, 3) << "\n";
-    }
-
-
-    // Find the price on a given date with binary search
-    int pos = find_date(prices, "2024-01-05", 0, prices.size() - 1);
+    // Look up a date with binary search
+    std::string lookup = "2024-01-16";
+    int pos = find_date(prices, lookup, 0, prices.size() - 1);
+    std::cout << "Close on " << lookup << ": ";
     if (pos == -1) {
-        std::cout << "2024-01-05: not found\n";
+        std::cout << "not found\n";
     }
     else {
-        std::cout << "2024-01-05: price ";
         print_money(prices[pos].cents);
         std::cout << "\n";
     }
 
+    // ----- Daily return statistics -----
+    std::vector<double> returns;
+    compute_returns(prices, returns);
 
-    // Portfolio test
-    Portfolio p(100000);
-    p.buy("2024-01-05", 18118, 3);
-    p.buy("2024-01-08", 18556, 10);     // too expensive: refused, no order written down
-    p.sell("2024-01-08", 18556, 3);
-    std::cout << "Cash: ";
-    print_money(p.get_cash());
-    std::cout << "\n";
-    std::cout << "Orders:\n";
-    p.print_orders();
+    std::cout << "\n=== Daily returns ===\n";
+    std::cout << "Mean:   " << mean(returns) * 100 << "%\n";
+    std::cout << "Median: " << median(returns) * 100 << "%\n";
+    std::cout << "Best:   " << max_value(returns) * 100 << "%\n";
+    std::cout << "Worst:  " << min_value(returns) * 100 << "%\n";
 
-    // Copy test
-    Portfolio q = p;                       // q gets its own copy of p's orders
-    q.buy("2024-01-09", 18000, 1);         // only q buys
-    std::cout << "p:\n";
-    p.print_orders();
-    std::cout << "q:\n";
-    q.print_orders();
+    // ----- Strategy backtest -----
+    const int start_cash = 100000;   // 1000.00
+    const unsigned int k = 3;        // window of the moving average
 
-    // Assignment test
-    Portfolio r(50000);
-    r.buy("2024-01-02", 18564, 1);        // r has its own order first
-    r = p;                                 // now r becomes a copy of p
-    std::cout << "r:\n";
-    r.print_orders();
-  
+    Portfolio strategy(start_cash);
+    int peak = 0;                    // highest portfolio value so far (cents)
+    double max_drawdown = 0;         // worst drop from a peak (fraction)
+
+    std::cout << "\n=== Strategy: close vs. " << k << "-day moving average ===\n";
+
+    for (unsigned int i = k - 1; i < prices.size(); ++i) {
+        int price = prices[i].cents;
+        double average = moving_average(prices, i, k);
+
+        if (prices[i].close > average && strategy.get_shares() == 0) {
+            int amount = strategy.get_cash() / price;
+            strategy.buy(prices[i].date, price, amount);
+            std::cout << prices[i].date << ": buy " << amount << "\n";
+        }
+        else if (prices[i].close < average && strategy.get_shares() > 0) {
+            int amount = strategy.get_shares();
+            strategy.sell(prices[i].date, price, amount);
+            std::cout << prices[i].date << ": sell " << amount << "\n";
+        }
+
+        // Drawdown: how far is today's value below the highest value so far?
+        int value = strategy.get_cash() + strategy.get_shares() * price;
+        if (value > peak) {
+            peak = value;
+        }
+        double drawdown = double(peak - value) / peak;
+        if (drawdown > max_drawdown) {
+            max_drawdown = drawdown;
+        }
+    }
+
+    // ----- Results -----
+    int last_price = prices[prices.size() - 1].cents;
+    int final_value = strategy.get_cash() + strategy.get_shares() * last_price;
+    int profit = final_value - start_cash;
+
+    std::cout << "\n=== Results ===\n";
+    std::cout << "Start value:  ";
+    print_money(start_cash);
+    std::cout << "\nFinal value:  ";
+    print_money(final_value);
+    std::cout << "\nProfit:       ";
+    print_money(profit);
+    std::cout << " (" << double(profit) / start_cash * 100 << "%)\n";
+    std::cout << "Trades:       " << strategy.count_orders() << "\n";
+    std::cout << "Max drawdown: " << max_drawdown * 100 << "%\n";
 
     return 0;
 }
